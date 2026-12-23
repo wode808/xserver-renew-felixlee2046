@@ -1,4 +1,4 @@
-name: XServer-VPS-c
+name: XServer-VPS
 
 on:
   workflow_dispatch:
@@ -261,15 +261,27 @@ jobs:
           print("✅ retry 已清零")
           '
 
-      - name: 🛠️ 安装系统依赖
+      - name: 🛠️ 安装 Firefox、Openbox 和 X11 依赖
         run: |
+          set -e
           sudo apt-get update
-          sudo apt-get install -y \
-            google-chrome-stable \
-            xvfb \
-            x11-utils xclip \
-            xdotool \
-            scrot
+          sudo apt-get install -y wget gnupg ca-certificates xvfb openbox xdotool scrot x11-utils xclip
+          sudo install -d -m 0755 /etc/apt/keyrings
+          wget -q https://packages.mozilla.org/apt/repo-signing-key.gpg -O /tmp/mozilla-key.asc
+          FINGERPRINT=$(gpg --show-keys --with-colons /tmp/mozilla-key.asc | awk -F: '$1=="fpr" {print $10; exit}')
+          test "$FINGERPRINT" = '35BAA0B33E9EB396F59CA838C0BA5CE6DC6315A3'
+          sudo cp /tmp/mozilla-key.asc /etc/apt/keyrings/packages.mozilla.org.asc
+          echo 'deb [signed-by=/etc/apt/keyrings/packages.mozilla.org.asc] https://packages.mozilla.org/apt mozilla main' | sudo tee /etc/apt/sources.list.d/mozilla.list
+          printf 'Package: firefox*\nPin: origin packages.mozilla.org\nPin-Priority: 1001\n' | sudo tee /etc/apt/preferences.d/mozilla
+          sudo apt-get update
+          sudo apt-get install -y firefox
+          case "$(readlink -f /usr/bin/firefox)" in /snap/*) echo 'Snap Firefox unsupported'; exit 1;; esac
+          sudo mkdir -p /etc/firefox/policies
+          echo '{"policies":{"SkipTermsOfUse":true,"DisableFirefoxStudies":true,"DontCheckDefaultBrowser":true,"OverrideFirstRunPage":"","OverridePostUpdatePage":""}}' | sudo tee /etc/firefox/policies/policies.json
+          for tool in firefox openbox xdotool scrot xclip; do
+            command -v "$tool"
+          done
+          firefox --version
 
       - name: 测试登录和合同信息鼠标点击
         env:
@@ -296,4 +308,4 @@ jobs:
         if: always()
         run: |
           pkill -f "gost -L" || true
-          rm -f gost gost_*.tar.gz gost.log renew.py || true
+          rm -f gost gost_*.tar.gz gost.log || true
