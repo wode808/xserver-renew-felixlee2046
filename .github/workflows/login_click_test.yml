@@ -293,16 +293,18 @@ jobs:
         run: |
           xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24" python3 login_click_test.py
 
-      - name: 📸 上传截图
+      - name: 📸 上传调试截图
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: debug-screenshots
           path: |
-            screenshots/*.png
+            screenshots/
             firefox-login.log
             openbox.log
-          if-no-files-found: ignore
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: 🧽 清理临时文件
         if: always()
